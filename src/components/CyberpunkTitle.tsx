@@ -134,12 +134,20 @@ export const CyberpunkTitle: React.FC<CyberpunkTitleProps> = ({
       {/* Pre-title corner badge: official OWASP emblem + demoted katakana kick */}
       {katakana && (
         <div className="mb-1.5 flex items-center gap-2 opacity-90">
-          <img
-            src="./assets/logo/owasp-pccoe-logo.png"
-            alt="OWASP PCCOE"
-            className="w-7 h-7 shrink-0 object-contain"
-            draggable={false}
-          />
+          <a
+            href="https://owasppccoe.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Visit OWASP PCCOE (owasppccoe.in)"
+            className="shrink-0 hover:opacity-100 transition-opacity"
+          >
+            <img
+              src="./assets/logo/owasp-pccoe-logo.png"
+              alt="OWASP PCCOE"
+              className="w-7 h-7 shrink-0 object-contain"
+              draggable={false}
+            />
+          </a>
           <span className="font-jp text-xs font-semibold tracking-[0.14em] px-2 py-0.5 bg-[#050608]/65 text-[#00F0FF]/80 border border-white/10">
             {katakana}
           </span>

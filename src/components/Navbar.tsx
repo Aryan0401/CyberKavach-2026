@@ -54,10 +54,11 @@ export const Navbar: React.FC = () => {
       <div className="max-w-[1440px] mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand: OWASP PCCOE logo lockup */}
         <a
-          href="#opener"
-          onClick={(e) => handleNavClick(e, 'opener')}
+          href="https://owasppccoe.in"
+          target="_blank"
+          rel="noopener noreferrer"
           className="flex items-center gap-2.5 shrink-0 group min-h-[44px] whitespace-nowrap"
-          aria-label="OWASP PCCOE — CyberKavach 2026 Home"
+          aria-label="Visit OWASP PCCOE (owasppccoe.in)"
         >
           <GlyphMark
             className="h-9 w-9 shrink-0 object-contain"
