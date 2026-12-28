@@ -25,8 +25,8 @@ export const Footer: React.FC = () => {
         <div className="space-y-3">
           <div className="flex items-center gap-3">
             <img
-              src="./assets/logo/owasp-logo-white.svg"
-              alt="OWASP Official Logo"
+              src="./assets/logo/owasp-pccoe-logo.png"
+              alt="OWASP PCCOE Logo"
               width={40}
               height={40}
               className="h-10 w-10 object-contain shrink-0 drop-shadow-[0_0_10px_rgba(255,255,255,0.25)]"

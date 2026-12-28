@@ -135,9 +135,9 @@ export const CyberpunkTitle: React.FC<CyberpunkTitleProps> = ({
       {katakana && (
         <div className="mb-1.5 flex items-center gap-2 opacity-90">
           <img
-            src="./assets/logo/owasp-logo-white.svg"
-            alt="OWASP"
-            className="w-6 h-6 shrink-0 object-contain"
+            src="./assets/logo/owasp-pccoe-logo.png"
+            alt="OWASP PCCOE"
+            className="w-7 h-7 shrink-0 object-contain"
             draggable={false}
           />
           <span className="font-jp text-xs font-semibold tracking-[0.14em] px-2 py-0.5 bg-[#050608]/65 text-[#00F0FF]/80 border border-white/10">
