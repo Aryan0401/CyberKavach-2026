@@ -4,6 +4,7 @@ import { CHARACTER_ASSETS, type CharacterAsset } from '../data/assets';
 import type { CharacterId } from '../data/events';
 import { useAppState } from '../context/AppStateContext';
 import { sfx } from '../utils/sfx.js';
+import './CharacterHoloStage.css';
 
 export type HoloCharacterId = Exclude<CharacterId, 'crew'>;
 
@@ -26,25 +27,45 @@ const SWITCHER_IDS: Array<{ id: HoloCharacterId; label: string }> = [
   { id: 'maine', label: 'MAINE' },
 ];
 
-const WATERMARK_BY_CHAR: Record<HoloCharacterId, string> = {
-  david: 'SANDEVISTAN',
-  lucy: 'LUCYNA',
-  rebecca: 'REBECCA',
-  maine: 'MAINE',
+const CHAR_STAGE_META: Record<
+  HoloCharacterId,
+  { epCode: string; codename: string; jpName: string; secondaryHex: string }
+> = {
+  david: {
+    epCode: 'EP.01',
+    codename: 'SANDEVISTAN',
+    jpName: 'デイビッド // 加速',
+    secondaryHex: '#00F0FF',
+  },
+  lucy: {
+    epCode: 'EP.02',
+    codename: 'DEEP DIVE // ICE',
+    jpName: 'ルーシー // 月の夢',
+    secondaryHex: '#FF0055',
+  },
+  rebecca: {
+    epCode: 'EP.04',
+    codename: 'WILDCARD // CHAOS',
+    jpName: 'レベッカ // 暴走',
+    secondaryHex: '#00FF9D',
+  },
+  maine: {
+    epCode: 'EP.03',
+    codename: 'CREW CAPTAIN',
+    jpName: 'メイン // 指揮官',
+    secondaryHex: '#FFB800',
+  },
 };
 
-const GHOST_CLONES = [
-  { mult: 1.0, opacity: 0.36, z: -26, tint: 'sepia(0.65) hue-rotate(18deg) saturate(1.45) brightness(0.92)' },
-  { mult: 2.0, opacity: 0.24, z: -38, tint: 'sepia(0.75) hue-rotate(28deg) saturate(1.35) brightness(0.84)' },
-  { mult: 3.1, opacity: 0.14, z: -48, tint: 'sepia(0.85) hue-rotate(36deg) saturate(1.2) brightness(0.76)' },
-];
+const KATAKANA_GLYPHS = 'アイウエオカキクケコサシスセソタチツテト0179XZ';
 
 /**
- * Shared 4-layer Pseudo-3D Sandevistan Character Stage:
- * (a) Rotating/drifting concentric dashed neon rings + faint hex grid + large outlined watermark (translateZ(-50px))
- * (b) 3 warm/olive Sandevistan ghost/afterimage clones fanning dynamically on pointer move & switch burst
- * (c) Crisp foreground character cutout inside perspective: 900px (±5deg rotateX/rotateY)
- * (d) Optional compact bottom quote card + DAVID | LUCYNA | REBECCA | MAINE switcher pills
+ * Sandevistan / Kiroshi Character Stage ported from CyberKavach:
+ * - Perspective cyber-grid floor + katakana data rain + diagonal streaks + rising ember sparks (canvas)
+ * - Diagonal spotlight beam + speedlines
+ * - Counter-rotating Kiroshi dotted/dashed HUD reticle rings
+ * - Slanted outlined codename watermark + Japanese tag + EP stamp + equalizer pulse bars
+ * - Left-right sliding Sandevistan chromatic afterimage ghosts behind the crisp foreground portrait
  */
 export const CharacterHoloStage: React.FC<CharacterHoloStageProps> = ({
   character,
@@ -62,8 +83,9 @@ export const CharacterHoloStage: React.FC<CharacterHoloStageProps> = ({
 
   const [activeId, setActiveId] = useState<HoloCharacterId>(resolvedIncoming);
   const [fading, setFading] = useState(false);
-  const [switchBurst, setSwitchBurst] = useState(0);
-  const burstRafRef = useRef<number>(0);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const motionDisabled =
     fxPaused ||
@@ -71,36 +93,13 @@ export const CharacterHoloStage: React.FC<CharacterHoloStageProps> = ({
     (typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-  const triggerBurst = () => {
-    if (motionDisabled) return;
-    window.cancelAnimationFrame(burstRafRef.current);
-    const start = performance.now();
-    const step = (now: number) => {
-      const p = Math.min(1, (now - start) / 480);
-      // Peak outward fan quickly then ease back
-      const val = Math.sin(p * Math.PI) * (1 - p * 0.35);
-      setSwitchBurst(val);
-      if (p < 1) {
-        burstRafRef.current = window.requestAnimationFrame(step);
-      } else {
-        setSwitchBurst(0);
-      }
-    };
-    burstRafRef.current = window.requestAnimationFrame(step);
-  };
-
-  useEffect(() => {
-    return () => window.cancelAnimationFrame(burstRafRef.current);
-  }, []);
-
-  // Cross-fade + afterimage burst when prop character or eventKey changes (01-09 navigation)
+  // Cross-fade when prop character or eventKey changes
   const prevTriggerRef = useRef<string>(`${resolvedIncoming}:${eventKey ?? ''}`);
   useEffect(() => {
     const sig = `${resolvedIncoming}:${eventKey ?? ''}`;
     if (sig === prevTriggerRef.current) return;
     prevTriggerRef.current = sig;
 
-    triggerBurst();
     if (resolvedIncoming !== activeId) {
       setFading(true);
       const t = window.setTimeout(() => {
@@ -112,45 +111,189 @@ export const CharacterHoloStage: React.FC<CharacterHoloStageProps> = ({
   }, [resolvedIncoming, eventKey, activeId]);
 
   const asset: CharacterAsset = CHARACTER_ASSETS[activeId] || CHARACTER_ASSETS.david;
-  const ringColor = accentHex || asset.accentHex;
-  const watermarkText = WATERMARK_BY_CHAR[activeId];
+  const meta = CHAR_STAGE_META[activeId] || CHAR_STAGE_META.david;
+  const primaryHex = accentHex || asset.accentHex;
+  const secondaryHex = meta.secondaryHex;
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const targetPtr = useRef({ x: 0, y: 0 });
-  const currentPtr = useRef({ x: 0, y: 0 });
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [ringAngle, setRingAngle] = useState(0);
-
+  // Procedural canvas backdrop: perspective grid floor + rising sparks + katakana rain + diagonal anime streaks
   useEffect(() => {
-    if (motionDisabled) {
-      targetPtr.current = { x: 0, y: 0 };
-      currentPtr.current = { x: 0, y: 0 };
-      setTilt({ x: 0, y: 0 });
-      return;
-    }
+    const canvas = fxCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-    let rafId = 0;
-    const tick = (now: number) => {
-      const tSec = now * 0.001;
-      // Autonomous pseudo-3D orbit only (never tracks or attracts toward the cursor)
-      targetPtr.current.x = Math.sin(tSec * 1.15) * 0.72;
-      targetPtr.current.y = Math.cos(tSec * 0.85) * 0.45;
-      const c = currentPtr.current;
-      const t = targetPtr.current;
-      c.x += (t.x - c.x) * 0.14;
-      c.y += (t.y - c.y) * 0.14;
-      setTilt({ x: c.x, y: c.y });
-      setRingAngle((tSec * 10) % 360);
-      rafId = window.requestAnimationFrame(tick);
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      canvas.width = parent.clientWidth || 520;
+      canvas.height = parent.clientHeight || 440;
     };
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [motionDisabled]);
+    resize();
+    window.addEventListener('resize', resize);
+
+    const sparkCount = compact ? 16 : 32;
+    const dropCount = compact ? 8 : 16;
+    const streakCount = compact ? 4 : 7;
+
+    const sparks = Array.from({ length: sparkCount }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      speed: 0.14 + Math.random() * 0.28,
+      size: 1.5 + Math.random() * 2.5,
+      useSec: Math.random() > 0.55,
+    }));
+
+    const drops = Array.from({ length: dropCount }, (_, i) => ({
+      x: (i + 0.5) / dropCount,
+      y: Math.random(),
+      speed: 0.18 + Math.random() * 0.25,
+      glyph: KATAKANA_GLYPHS[i % KATAKANA_GLYPHS.length],
+    }));
+
+    const streaks = Array.from({ length: streakCount }, (_, i) => ({
+      offset: (i / streakCount) * 1.4,
+      yNorm: 0.14 + (i % 5) * 0.16,
+      len: 70 + (i % 3) * 45,
+      speed: 0.55 + (i % 3) * 0.25,
+      useSec: i % 2 === 1,
+    }));
+
+    let raf = 0;
+    let running = false;
+    let visible = false;
+    let last = performance.now();
+    let gridPhase = 0;
+
+    const drawFrame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Perspective cyber-grid floor
+      const horizon = h * 0.68;
+      ctx.save();
+      ctx.strokeStyle = primaryHex;
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 1;
+      for (let i = -8; i <= 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 + i * 24, horizon);
+        ctx.lineTo(w * 0.5 + i * 115, h);
+        ctx.stroke();
+      }
+
+      if (!motionDisabled) {
+        gridPhase = (gridPhase + dt * 0.45) % 1;
+      }
+      for (let r = 0; r < 7; r++) {
+        const p = (r / 7 + gridPhase / 7) % 1;
+        const y = horizon + Math.pow(p, 1.7) * (h - horizon);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Vertical katakana data rain columns
+      ctx.save();
+      ctx.font = '600 11px "JetBrains Mono", monospace';
+      for (let i = 0; i < drops.length; i++) {
+        const d = drops[i];
+        if (!motionDisabled) {
+          d.y += d.speed * dt;
+          if (d.y > 1.05) {
+            d.y = -0.05;
+            d.glyph = KATAKANA_GLYPHS[Math.floor(Math.random() * KATAKANA_GLYPHS.length)];
+          }
+        }
+        ctx.fillStyle = i % 3 === 0 ? secondaryHex : primaryHex;
+        ctx.globalAlpha = 0.16;
+        ctx.fillText(d.glyph, d.x * w, d.y * h);
+      }
+      ctx.restore();
+
+      // 3. Diagonal anime speed streaks
+      ctx.save();
+      ctx.lineWidth = 2;
+      for (const st of streaks) {
+        if (!motionDisabled) {
+          st.offset = (st.offset + st.speed * dt) % 1.5;
+        }
+        const sx = (st.offset - 0.25) * w;
+        const sy = st.yNorm * h;
+        ctx.strokeStyle = st.useSec ? secondaryHex : primaryHex;
+        ctx.globalAlpha = 0.28;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + st.len, sy - st.len * 0.34);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4. Rising neon ember sparks
+      ctx.save();
+      for (const sp of sparks) {
+        if (!motionDisabled) {
+          sp.y -= sp.speed * dt;
+          if (sp.y < -0.05) {
+            sp.y = 1.05;
+            sp.x = Math.random();
+          }
+        }
+        ctx.fillStyle = sp.useSec ? secondaryHex : primaryHex;
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(sp.x * w, sp.y * h, sp.size, sp.size * 2.2);
+      }
+      ctx.restore();
+    };
+
+    const tick = (now: number) => {
+      if (!visible || document.hidden || motionDisabled) {
+        running = false;
+        return;
+      }
+      drawFrame(now);
+      raf = requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (running || !visible || document.hidden || motionDisabled) return;
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+
+    drawFrame(performance.now());
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) startLoop();
+      },
+      { rootMargin: '120px' }
+    );
+    if (stageRef.current) io.observe(stageRef.current);
+
+    const onVisChange = () => {
+      if (!document.hidden) startLoop();
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVisChange);
+      window.removeEventListener('resize', resize);
+    };
+  }, [primaryHex, secondaryHex, motionDisabled, compact]);
 
   const switchTo = (id: HoloCharacterId) => {
     if (id === activeId) return;
     sfx.playUiSwitch();
-    triggerBurst();
     setFading(true);
     window.setTimeout(() => {
       setActiveId(id);
@@ -159,189 +302,154 @@ export const CharacterHoloStage: React.FC<CharacterHoloStageProps> = ({
     }, 110);
   };
 
-  const rotY = motionDisabled ? 0 : tilt.x * 5;
-  const rotX = motionDisabled ? 0 : -tilt.y * 5;
-  const bgX = motionDisabled ? 0 : tilt.x * -10;
-  const bgY = motionDisabled ? 0 : tilt.y * -8;
-  const charX = motionDisabled ? 0 : tilt.x * 8;
-  const charY = motionDisabled ? 0 : tilt.y * 6;
-  const fanDirection = Math.abs(tilt.x) > 0.04 ? -tilt.x : -1;
+  const portraitHeightClass = compact
+    ? 'h-48'
+    : heightClass
+      ? 'h-[94%]'
+      : showInfoCard
+        ? 'h-[295px] sm:h-[395px] lg:h-[470px]'
+        : 'h-[94%]';
 
   return (
     <div
-      ref={containerRef}
-      className={`relative w-full flex flex-col sm:flex-row sm:items-end justify-end sm:justify-center overflow-hidden select-none ${
+      className={`relative w-full flex flex-col justify-end overflow-hidden select-none ${
         heightClass ? heightClass : compact ? 'h-52' : 'min-h-[380px] sm:h-[460px] lg:h-[560px]'
       }`}
-      style={{ perspective: '900px' }}
     >
       <div
-        className={`relative w-full ${
+        ref={stageRef}
+        className={`ck-holo-stage ${motionDisabled ? 'is-paused' : ''} ${
           showInfoCard ? 'h-[310px] sm:h-full' : 'h-full'
-        } flex items-end justify-center transition-opacity duration-200 ${
-          fading ? 'opacity-0' : 'opacity-100'
-        }`}
-        style={{ transformStyle: 'preserve-3d' }}
+        } transition-opacity duration-200 ${fading ? 'opacity-0' : 'opacity-100'}`}
+        style={
+          {
+            '--char-accent': primaryHex,
+            '--char-secondary': secondaryHex,
+          } as React.CSSProperties
+        }
       >
-        {/* LAYER (a): Rotating concentric dashed rings + faint hex grid + outlined watermark (translateZ(-50px)) */}
-        <div
+        <canvas ref={fxCanvasRef} className="ck-holo-fx-canvas" aria-hidden="true" />
+        <div className="ck-holo-speedlines" aria-hidden="true" />
+        <div className="ck-holo-diag-beam" aria-hidden="true" />
+
+        {/* Counter-rotating Kiroshi HUD dotted/dashed reticle rings */}
+        <svg
+          viewBox="0 0 320 320"
+          className={`ck-holo-hud-rings ${compact ? 'is-compact' : ''}`}
           aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center pointer-events-none"
-          style={{
-            transform: `translate3d(${bgX}px, ${bgY}px, -50px)`,
-          }}
         >
-          <svg
-            viewBox="0 0 420 420"
-            className={
-              compact
-                ? 'w-44 h-auto opacity-35'
-                : heightClass
-                  ? 'w-[280px] sm:w-[330px] h-auto opacity-28'
-                  : 'w-[300px] sm:w-[390px] lg:w-[440px] h-auto opacity-30'
-            }
-          >
-            {/* Faint hexagonal grid frame */}
-            <g
-              stroke="#00F0FF"
-              strokeWidth="0.9"
-              fill="none"
-              opacity="0.28"
-              transform={`rotate(${-ringAngle * 0.45} 210 210)`}
-            >
-              <polygon points="210,36 361,123 361,297 210,384 59,297 59,123" />
-              <polygon points="210,76 326,143 326,277 210,344 94,277 94,143" strokeDasharray="6 6" />
-            </g>
-
-            {/* Rotating/drifting concentric dashed neon rings */}
-            <g transform={`rotate(${ringAngle} 210 210)`}>
-              <circle
-                cx="210"
-                cy="210"
-                r="185"
-                fill="none"
-                stroke={ringColor}
-                strokeWidth="1.2"
-                strokeDasharray="10 8"
-              />
-            </g>
-            <g transform={`rotate(${-ringAngle * 1.4} 210 210)`}>
-              <circle
-                cx="210"
-                cy="210"
-                r="142"
-                fill="none"
-                stroke="#00F0FF"
-                strokeWidth="1"
-                strokeDasharray="5 9"
-              />
-            </g>
-            <g transform={`rotate(${ringAngle * 0.8} 210 210)`}>
-              <circle
-                cx="210"
-                cy="210"
-                r="98"
-                fill="none"
-                stroke="#FF2E88"
-                strokeWidth="1"
-                strokeDasharray="3 6"
-              />
-            </g>
-          </svg>
-
-          <div
-            className={`absolute inset-x-0 text-center font-display font-black uppercase tracking-tighter leading-none select-none opacity-[0.12] ${
-              compact ? 'text-[34px]' : 'text-[52px] sm:text-[78px] lg:text-[98px]'
-            }`}
-            style={{
-              color: 'transparent',
-              WebkitTextStroke: `1.5px ${ringColor}`,
-            }}
-          >
-            {watermarkText}
-          </div>
-        </div>
-
-        {/* LAYER (b): 3 warm/olive Sandevistan ghost/afterimage clones fanning on move & switch burst */}
-        {GHOST_CLONES.map((clone, idx) => {
-          const scaleFactor = compact ? 0.52 : heightClass ? 0.72 : 1;
-          const burstFan = switchBurst * 38;
-          const offsetX =
-            fanDirection * (12 + Math.abs(tilt.x) * 26 + burstFan) * clone.mult * scaleFactor;
-          const offsetY = (tilt.y * 5) * clone.mult * scaleFactor;
-          return (
-            <div
-              key={`ghost-${idx}`}
-              aria-hidden="true"
-              className={`absolute inset-x-0 flex items-end justify-center pointer-events-none ${
-                compact
-                  ? 'bottom-0 h-48'
-                  : heightClass
-                    ? 'bottom-0 h-[94%]'
-                    : 'bottom-0 h-[285px] sm:bottom-8 sm:h-[390px] lg:h-[480px]'
-              }`}
-              style={{
-                transform: `translate3d(${offsetX}px, ${offsetY}px, ${clone.z}px) rotateY(${rotY * 0.7}deg) rotateX(${rotX * 0.7}deg)`,
-                opacity: Math.min(0.65, clone.opacity + switchBurst * 0.2),
-              }}
-            >
-              <img
-                src={asset.desktopWebp}
-                alt=""
-                width={asset.width}
-                height={asset.height}
-                draggable={false}
-                className="h-full w-auto max-w-none object-contain"
-                style={{ filter: clone.tint }}
-              />
-            </div>
-          );
-        })}
-
-        {/* LAYER (c): Crisp foreground character cutout (±5deg rotateY / rotateX) */}
-        <div
-          onClick={onTalk}
-          className={`relative z-20 flex items-end justify-center ${
-            compact
-              ? 'bottom-0 h-48'
-              : heightClass
-                ? 'bottom-0 h-[95%] cursor-pointer'
-                : 'bottom-0 h-[295px] sm:bottom-8 sm:h-[400px] lg:h-[495px] cursor-pointer'
-          }`}
-          style={{
-            transform: `translate3d(${charX}px, ${charY}px, 0px) rotateY(${rotY}deg) rotateX(${rotX}deg)`,
-            transformStyle: 'preserve-3d',
-          }}
-        >
-          <img
-            src={asset.desktopWebp}
-            srcSet={`${asset.mobileWebp} 350w, ${asset.desktopWebp} ${asset.width}w`}
-            sizes="(max-width: 767px) 340px, 900px"
-            alt={`${asset.displayName} (${asset.role})`}
-            width={asset.width}
-            height={asset.height}
-            draggable={false}
-            className="h-full w-auto max-w-none object-contain"
-            style={{
-              filter: `contrast(1.04) saturate(1.06) drop-shadow(-2px 0 0px #00F0FF)`,
-            }}
+          <circle
+            cx="160"
+            cy="160"
+            r="142"
+            fill="none"
+            stroke={primaryHex}
+            strokeWidth="1.5"
+            strokeDasharray="18 10 4 10"
+            opacity="0.52"
+            className="ck-holo-ring-cw"
           />
+          <circle
+            cx="160"
+            cy="160"
+            r="116"
+            fill="none"
+            stroke={secondaryHex}
+            strokeWidth="2"
+            strokeDasharray="42 18 12 24"
+            opacity="0.45"
+            className="ck-holo-ring-ccw"
+          />
+          <path
+            d="M44 160 H68 M252 160 H276 M160 44 V68 M160 252 V276"
+            stroke={primaryHex}
+            strokeWidth="1.5"
+            opacity="0.55"
+          />
+        </svg>
+
+        <div
+          className={`ck-holo-codename-bg font-display ${compact ? 'is-compact' : ''}`}
+          aria-hidden="true"
+        >
+          {meta.codename}
         </div>
+
+        {!compact && (
+          <div className="ck-holo-jp font-mono-hud" aria-hidden="true">
+            {meta.jpName}
+          </div>
+        )}
+
+        {/* Left-right sliding Sandevistan afterimage ghosts */}
+        <img
+          key={`${activeId}-ga`}
+          src={asset.desktopWebp}
+          alt=""
+          width={asset.width}
+          height={asset.height}
+          aria-hidden="true"
+          draggable={false}
+          className={`ck-holo-portrait-ghost ck-holo-ghost-a ${portraitHeightClass}`}
+          style={{ filter: `drop-shadow(0 0 10px ${primaryHex})` }}
+        />
+        <img
+          key={`${activeId}-gb`}
+          src={asset.desktopWebp}
+          alt=""
+          width={asset.width}
+          height={asset.height}
+          aria-hidden="true"
+          draggable={false}
+          className={`ck-holo-portrait-ghost ck-holo-ghost-b ${portraitHeightClass}`}
+          style={{ filter: `drop-shadow(0 0 10px ${secondaryHex})` }}
+        />
+
+        {/* Crisp foreground character portrait */}
+        <img
+          key={activeId}
+          src={asset.desktopWebp}
+          srcSet={`${asset.mobileWebp} 350w, ${asset.desktopWebp} ${asset.width}w`}
+          sizes="(max-width: 767px) 340px, 900px"
+          alt={`${asset.displayName} (${asset.role})`}
+          width={asset.width}
+          height={asset.height}
+          draggable={false}
+          onClick={onTalk}
+          className={`ck-holo-portrait ${portraitHeightClass} ${onTalk ? 'cursor-pointer' : ''}`}
+          style={{
+            filter: `contrast(1.04) saturate(1.06) drop-shadow(-2px 0 0px ${secondaryHex})`,
+          }}
+        />
+
+        {/* Neural Pulse Bars along bottom left */}
+        {!compact && (
+          <div className="ck-holo-eq" aria-hidden="true">
+            {[0.4, 0.9, 0.55, 1, 0.7, 0.85, 0.45, 0.95].map((h, i) => (
+              <i key={i} style={{ '--h': h, '--i': i } as React.CSSProperties} />
+            ))}
+          </div>
+        )}
+
+        {/* Episode stamp along bottom right */}
+        {!compact && (
+          <span className="ck-holo-ep-stamp font-display" aria-hidden="true">
+            {meta.epCode}
+          </span>
+        )}
       </div>
 
-      {/* Bottom fog fade (decorative, pointer-events: none) */}
+      {/* Bottom fog fade (decorative) */}
       {!compact && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#050608] via-[#050608]/85 to-transparent z-20"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#050608] via-[#050608]/75 to-transparent z-20"
         />
       )}
 
-      {/* LAYER (d): Compact bottom quote card + DAVID | LUCYNA | REBECCA | MAINE switcher pills (stacked cleanly on mobile, anchored flush on sm+) */}
+      {/* Compact bottom quote card + character switcher pills */}
       {showInfoCard && (
-        <div
-          className="panel-plate relative sm:absolute sm:bottom-0 sm:inset-x-4 z-30 mt-2 sm:mt-0 w-full sm:w-auto p-3 sm:p-3.5 border-l-4 border-[#FCEE0A] shadow-2xl space-y-2"
-        >
+        <div className="panel-plate relative sm:absolute sm:bottom-0 sm:inset-x-4 z-30 mt-2 sm:mt-0 w-full sm:w-auto p-3 sm:p-3.5 border-l-4 border-[#FCEE0A] shadow-2xl space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
