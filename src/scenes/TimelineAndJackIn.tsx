@@ -358,7 +358,7 @@ export const TimelineAndJackIn: React.FC = () => {
             </div>
 
             <div className="relative z-10 grid grid-cols-12 items-end gap-2 pt-3">
-              <div className="col-span-7 space-y-2 pb-2">
+              <div className="relative z-20 col-span-7 space-y-2 pb-2">
                 <div className="font-mono-hud text-xs text-[#A6B4C4] uppercase">
                   {spotlightEvent.districtName}
                 </div>
@@ -375,7 +375,7 @@ export const TimelineAndJackIn: React.FC = () => {
                 </button>
               </div>
 
-              <div className="col-span-5 h-52 flex items-end justify-center -mb-5">
+              <div className="relative z-10 col-span-5 h-56 flex items-end justify-center overflow-visible">
                 <CharacterHoloStage
                   character={spotlightEvent.guideCharacter}
                   eventKey={spotlightEvent.slug}
