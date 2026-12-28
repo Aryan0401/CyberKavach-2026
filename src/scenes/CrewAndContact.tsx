@@ -1,0 +1,156 @@
+import React, { useState } from 'react';
+import {
+  ChevronDown,
+  ExternalLink,
+  Sparkles,
+} from 'lucide-react';
+import { SITE_CONFIG } from '../data/config';
+import { GMAIL_COMPOSE_URL } from '../data/channels';
+import { isTodo } from '../data/helpers';
+import { CyberHeading } from '../components/CyberpunkTitle';
+import { FixerBooth } from '../components/FixerBooth';
+import { MagneticButton } from '../utils/motionHelpers';
+
+const SPONSOR_TIERS = ['Title Partner', 'Gold Sponsor', 'Silver Sponsor', 'Community Partner'];
+
+const FAQ_ITEMS = [
+  {
+    q: 'Who can join CyberKavach 2026?',
+    a: 'All tracks are open to students and cybersecurity learners across school, college, and open communities.',
+  },
+  {
+    q: 'When and where is the event hosted?',
+    a: `${SITE_CONFIG.datesDisplay} at ${SITE_CONFIG.venueAddress}. Exact room and clock timings are published in the official briefing updates.`,
+  },
+  {
+    q: 'How do I register for events or QuestCon CTF?',
+    a: 'Open the Schedule section and click Register next to any open event (Linux, Speaker Session, QuestCon CTF, Escape Room, or OWASP Got Talent).',
+  },
+  {
+    q: 'How can companies or communities back CyberKavach?',
+    a: `Connect directly with ${SITE_CONFIG.organiser} at ${SITE_CONFIG.contactEmail} for Title, Gold, Silver, and Community partnerships.`,
+  },
+];
+
+export const CrewAndContact: React.FC = () => {
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const hasBrochure = Boolean(
+    SITE_CONFIG.sponsorshipBrochureUrl && !isTodo(SITE_CONFIG.sponsorshipBrochureUrl)
+  );
+
+  return (
+    <section
+      id="crew"
+      aria-label="Sponsors, Venue Contact, and FAQ"
+      className="relative w-full bg-[#050608] py-10 sm:py-12"
+    >
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-8">
+        {/* Single Wide Sponsor Banner (§8: Become a backer) */}
+        <div className="panel-slab border-[#FCEE0A]/45 bg-gradient-to-r from-[#0B0F14] via-[#101822] to-[#0B0F14] p-6 sm:p-10 relative overflow-hidden">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-8 space-y-4">
+              <div className="inline-flex items-center gap-2 font-mono-hud text-xs text-[#FCEE0A] uppercase tracking-[0.2em]">
+                <Sparkles className="w-4 h-4 text-[#00F0FF]" aria-hidden="true" />
+                <span>SPONSORS &bull; 2026</span>
+              </div>
+
+              <div>
+                <CyberHeading as="h2" sizeClass="text-3xl sm:text-4xl lg:text-5xl">
+                  BECOME A BACKER
+                </CyberHeading>
+              </div>
+
+              <p className="text-base text-[#A6B4C4] max-w-xl">
+                Back Pune&apos;s student-led security summit at {SITE_CONFIG.venueAddress}.
+              </p>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {SPONSOR_TIERS.map((tier) => (
+                  <span
+                    key={tier}
+                    className="px-3 py-1 border border-white/20 bg-[#050608] font-mono-hud text-xs text-[#00F0FF] uppercase"
+                  >
+                    {tier}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 lg:items-end">
+              <MagneticButton
+                type="button"
+                cursorLabel="OPEN"
+                onClick={() => {
+                  window.open(
+                    `${GMAIL_COMPOSE_URL}&su=${encodeURIComponent('CyberKavach 2026 Sponsorship Inquiry')}`,
+                    '_blank',
+                    'noopener,noreferrer'
+                  );
+                }}
+                className="cyber-btn cyber-btn-primary w-full sm:w-auto lg:w-full font-cyber uppercase tracking-wider min-h-[48px]"
+              >
+                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                <span>PARTNER WITH US</span>
+              </MagneticButton>
+
+              {hasBrochure && (
+                <a
+                  href={SITE_CONFIG.sponsorshipBrochureUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cyber-btn cyber-btn-ghost w-full sm:w-auto lg:w-full font-mono-hud uppercase tracking-wider"
+                >
+                  <span>CHAPTER UPDATES</span>
+                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* V4-3: The Fixer's Booth */}
+        <FixerBooth />
+
+        {/* Concise FAQ Accordion below the booth */}
+        <div className="space-y-3 pt-4 border-t border-white/15">
+          <div className="font-mono-hud text-xs text-[#FF2E88] uppercase tracking-[0.2em] mb-2">
+            FAQ &bull; BRIEFING
+          </div>
+          {FAQ_ITEMS.map((item, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div key={item.q} className="panel-plate border border-white/15">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left min-h-[54px] cursor-pointer hover:bg-white/[0.03] transition-colors"
+                >
+                  <span className="font-display text-base sm:text-lg text-white uppercase tracking-wide">
+                    {item.q}
+                  </span>
+                  <ChevronDown
+                    className={`w-5 h-5 text-[#00F0FF] shrink-0 transition-transform ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                <div
+                  className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+                    isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="px-5 pb-4 text-sm sm:text-base text-[#A6B4C4] border-t border-white/10 pt-3">
+                      {item.a}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+};
