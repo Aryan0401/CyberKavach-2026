@@ -114,9 +114,9 @@ export const OpenerCountdownBlock: React.FC<{ visible: boolean }> = React.memo((
       {/* 1-minute ARIA live announcement */}
       <span className="sr-only" aria-live="polite">
         {countdown.state === 'live'
-          ? 'CyberKavach 2026 is live now.'
+          ? 'CyberKavach 2027 is live now.'
           : countdown.state === 'ended'
-            ? 'CyberKavach 2026 has concluded. See you next year.'
+            ? 'CyberKavach 2027 has concluded. See you next year.'
             : `${countdown.d} days, ${countdown.h} hours, ${countdown.m} minutes remaining.`}
       </span>
 

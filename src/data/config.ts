@@ -36,9 +36,9 @@ export const EVENT_SPAN = {
 } as const;
 
 export const SITE_CONFIG: SiteConfig = {
-  eventName: 'CyberKavach 2026',
+  eventName: 'CyberKavach 2027',
   organiser: 'OWASP Student Chapter, PCCOE Pune',
-  // Unified month-long CyberKavach 2026 schedule span
+  // Unified month-long CyberKavach 2027 schedule span
   datesDisplay: EVENT_SPAN.datesDisplay,
   datesConfirmNote: `Official schedule span: ${EVENT_SPAN.datesDisplay} (${EVENT_SPAN.label})`,
   eventStartIso: EVENT_SPAN.startIso,
