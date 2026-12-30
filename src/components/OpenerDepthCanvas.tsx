@@ -247,11 +247,11 @@ function createTowerScreenCanvas(): HTMLCanvasElement {
     ctx.textAlign = 'center';
     const lines = [
       'サイバーカヴァチ',
-      'DEC 2026 - JAN 2027',
+      'JAN 2027 - FEB 2027',
       'ナイトシティ • PCCOE',
       'OWASP CHAPTER',
       'サイバーカヴァチ',
-      'DEC 2026 - JAN 2027',
+      'JAN 2027 - FEB 2027',
       'QUESTCON CTF',
       'SECTOR 07 LIVE',
     ];
